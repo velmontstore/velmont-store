@@ -1,0 +1,252 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VELMONT STORE</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101116;color:white;
+ font-family:Arial,sans-serif;padding-bottom:90px
+}
+header{padding:25px 18px 15px}
+.logo{font-size:25px;font-weight:900;letter-spacing:3px}
+.logo span{color:#a66aff}
+.sub{color:#92939e;font-size:12px;margin-top:7px}
+.hero{
+ margin:10px 16px;padding:24px 20px;border-radius:22px;
+ background:linear-gradient(135deg,#6333a8,#25214b 75%);
+}
+.hero h1{font-size:25px;margin:0 0 10px}
+.hero p{font-size:13px;color:#ddd;margin:0}
+.search{margin:18px 16px}
+input{
+ width:100%;padding:15px;border:1px solid #343542;
+ background:#1b1c25;color:white;border-radius:13px;
+ outline:none;font-size:15px
+}
+.categories{
+ display:flex;gap:9px;overflow-x:auto;padding:5px 16px 17px
+}
+.cat{
+ white-space:nowrap;border:1px solid #363744;
+ padding:10px 15px;border-radius:22px;
+ color:#bbb;background:#191a22
+}
+.cat.active{background:#8145d6;color:white;border-color:#8145d6}
+.section{padding:8px 16px}
+.section h2{font-size:19px}
+.products{
+ display:grid;grid-template-columns:1fr 1fr;gap:13px
+}
+.product{
+ background:#1a1b24;border:1px solid #292a36;
+ border-radius:17px;overflow:hidden
+}
+.product img{width:100%;height:145px;object-fit:cover;background:#292a36}
+.info{padding:11px}
+.name{font-size:14px;font-weight:bold;min-height:34px}
+.price{color:#b78aff;font-size:17px;font-weight:bold;margin:9px 0}
+.old{font-size:11px;color:#777;text-decoration:line-through}
+.add{
+ width:100%;border:0;border-radius:10px;padding:11px;
+ color:white;background:linear-gradient(90deg,#7742c6,#a052df);
+ font-weight:bold
+}
+nav{
+ position:fixed;bottom:0;left:0;width:100%;
+ background:#191a22;border-top:1px solid #33343e;
+ display:flex;justify-content:space-around;padding:14px 5px;
+ z-index:5
+}
+nav button{background:none;border:0;color:#aaa;font-size:12px}
+nav button.active{color:#bd8aff}
+.cart-count{color:#bd8aff}
+#cartPage{display:none;padding:18px}
+.cart-item{padding:14px 0;border-bottom:1px solid #333}
+.primary{
+ width:100%;padding:15px;border:0;border-radius:13px;
+ background:#8c4be0;color:white;font-size:16px;font-weight:bold;
+ margin-top:15px
+}
+.empty{text-align:center;color:#999;padding:45px 10px}
+.modal{
+ display:none;position:fixed;inset:0;background:#000b;
+ z-index:10;align-items:center;justify-content:center;padding:20px
+}
+.modal-content{
+ background:#20212b;padding:22px;border-radius:20px;width:100%;
+ max-width:420px
+}
+.modal-content input{margin:7px 0}
+.close{float:right;background:none;border:0;color:white;font-size:22px}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">VELMONT <span>STORE.</span></div>
+ <div class="sub">ТВОЙ МАГАЗИН ИНТЕРЕСНЫХ НАХОДОК</div>
+</header>
+
+<div class="hero">
+ <h1>Открывай новое ✨</h1>
+ <p>Стильные товары и полезные гаджеты по приятным ценам.</p>
+</div>
+
+<div class="search">
+ <input id="search" placeholder="🔍 Поиск товаров..." oninput="render()">
+</div>
+
+<div class="categories" id="categories">
+ <button class="cat active" onclick="category('Все',this)">Все</button>
+ <button class="cat" onclick="category('Электроника',this)">Электроника</button>
+ <button class="cat" onclick="category('Для дома',this)">Для дома</button>
+ <button class="cat" onclick="category('Аксессуары',this)">Аксессуары</button>
+ <button class="cat" onclick="category('Автотовары',this)">Автотовары</button>
+</div>
+
+<div class="section" id="catalog">
+ <h2>Популярные товары 🔥</h2>
+ <div class="products" id="products"></div>
+</div>
+
+<div id="cartPage">
+ <h2>🛒 Моя корзина</h2>
+ <div id="cartItems"></div>
+ <h3 id="total"></h3>
+ <button class="primary" onclick="checkout()">Оформить заказ</button>
+</div>
+
+<nav>
+ <button class="active" onclick="page('home',this)">⌂<br>Главная</button>
+ <button onclick="page('home',this)">▦<br>Каталог</button>
+ <button onclick="page('cart',this)">🛒 <span id="count" class="cart-count">0</span><br>Корзина</button>
+</nav>
+
+<div class="modal" id="modal">
+ <div class="modal-content">
+  <button class="close" onclick="closeModal()">×</button>
+  <h2>Оформление заказа</h2>
+  <input id="customer" placeholder="Ваше имя">
+  <input id="phone" placeholder="Номер телефона" type="tel">
+  <input id="address" placeholder="Город и отделение Новой почты">
+  <button class="primary" onclick="sendOrder()">Подтвердить заказ</button>
+ </div>
+</div>
+
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
+
+const products=[
+ {id:1,name:"Беспроводные наушники",cat:"Электроника",price:650,img:"https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500"},
+ {id:2,name:"Умная LED-лампа",cat:"Для дома",price:290,img:"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=500"},
+ {id:3,name:"Стильные часы",cat:"Аксессуары",price:490,img:"https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500"},
+ {id:4,name:"Автомобильный держатель",cat:"Автотовары",price:220,img:"https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=500"},
+ {id:5,name:"Портативная колонка",cat:"Электроника",price:780,img:"https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=500"},
+ {id:6,name:"Органайзер для дома",cat:"Для дома",price:350,img:"https://images.unsplash.com/photo-1556228720-195a672e8a03?w=500"}
+];
+
+let selected="Все";
+let cart={};
+
+function render(){
+ const query=document.getElementById("search").value.toLowerCase();
+ const list=products.filter(p=>
+  (selected==="Все"||p.cat===selected)&&p.name.toLowerCase().includes(query)
+ );
+ document.getElementById("products").innerHTML=list.map(p=>`
+ <div class="product">
+ <img src="${p.img}" alt="${p.name}">
+ <div class="info">
+ <div class="name">${p.name}</div>
+ <div class="price">${p.price} ₴</div>
+ <button class="add" onclick="add(${p.id})">В корзину +</button>
+ </div></div>`).join("");
+}
+
+function category(name,el){
+ selected=name;
+ document.querySelectorAll(".cat").forEach(b=>b.classList.remove("active"));
+ el.classList.add("active");
+ render();
+}
+
+function add(id){
+ cart[id]=(cart[id]||0)+1;
+ update();
+}
+
+function update(){
+ let count=Object.values(cart).reduce((a,b)=>a+b,0);
+ document.getElementById("count").textContent=count;
+ let total=0;
+ document.getElementById("cartItems").innerHTML=Object.keys(cart).map(id=>{
+  let p=products.find(x=>x.id==id);
+  total+=p.price*cart[id];
+  return `<div class="cart-item">
+  <b>${p.name}</b><br>
+  ${p.price} ₴ × ${cart[id]}
+  <button onclick="change(${id},-1)">−</button>
+  <button onclick="change(${id},1)">+</button>
+  </div>`;
+ }).join("")||'<div class="empty">Корзина пока пуста 🛍️</div>';
+ document.getElementById("total").textContent="Итого: "+total+" ₴";
+}
+
+function change(id,n){
+ cart[id]=(cart[id]||0)+n;
+ if(cart[id]<=0)delete cart[id];
+ update();
+}
+
+function page(name,el){
+ document.getElementById("catalog").style.display=name==="home"?"block":"none";
+ document.getElementById("categories").style.display=name==="home"?"flex":"none";
+ document.querySelector(".search").style.display=name==="home"?"block":"none";
+ document.getElementById("cartPage").style.display=name==="cart"?"block":"none";
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ el.classList.add("active");
+ if(name==="cart")update();
+}
+
+function checkout(){
+ if(!Object.keys(cart).length){alert("Добавьте товары в корзину");return;}
+ document.getElementById("modal").style.display="flex";
+}
+
+function closeModal(){
+ document.getElementById("modal").style.display="none";
+}
+
+function sendOrder(){
+ let name=document.getElementById("customer").value.trim();
+ let phone=document.getElementById("phone").value.trim();
+ let address=document.getElementById("address").value.trim();
+ if(!name||!phone||!address){alert("Заполните все поля");return;}
+ let total=0;
+ let lines=Object.keys(cart).map(id=>{
+  let p=products.find(x=>x.id==id);
+  total+=p.price*cart[id];
+  return p.name+" × "+cart[id];
+ });
+ let message="Заказ VELMONT STORE\n"+lines.join("\n")+
+ "\nИтого: "+total+" грн\nИмя: "+name+
+ "\nТелефон: "+phone+"\nДоставка: "+address;
+ if(tg && tg.sendData){
+  tg.sendData(JSON.stringify({type:"order",message}));
+  alert("Заказ отправлен!");
+ }else{
+  alert("Демо-режим. Заказ:\n"+message);
+ }
+}
+
+render();
+update();
+</script>
+</body>
+</html>
