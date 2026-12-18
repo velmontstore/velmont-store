@@ -223,26 +223,50 @@ function closeModal(){
  document.getElementById("modal").style.display="none";
 }
 
-function sendOrder(){
- let name=document.getElementById("customer").value.trim();
- let phone=document.getElementById("phone").value.trim();
- let address=document.getElementById("address").value.trim();
- if(!name||!phone||!address){alert("Заполните все поля");return;}
- let total=0;
- let lines=Object.keys(cart).map(id=>{
-  let p=products.find(x=>x.id==id);
-  total+=p.price*cart[id];
-  return p.name+" × "+cart[id];
- });
- let message="Заказ VELMONT STORE\n"+lines.join("\n")+
- "\nИтого: "+total+" грн\nИмя: "+name+
- "\nТелефон: "+phone+"\nДоставка: "+address;
- if(tg && tg.sendData){
-  tg.sendData(JSON.stringify({type:"order",message}));
-  alert("Заказ отправлен!");
- }else{
-  alert("Демо-режим. Заказ:\n"+message);
- }
+
+async function sendOrder(){
+  let name = document.getElementById("customer").value;
+  let phone = document.getElementById("phone").value;
+  let address = document.getElementById("address").value;
+
+  if(!name || !phone || !address){
+    alert("Заполните все поля");
+    return;
+  }
+
+  let total = 0;
+  let items = Object.keys(cart).map(id => {
+    let p = products.find(x => x.id == id);
+    total += p.price * cart[id];
+    return {
+      name: p.name,
+      quantity: cart[id]
+    };
+  });
+
+  try {
+    let response = await fetch("/api/order", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        name,
+        phone,
+        address,
+        items,
+        total
+      })
+    });
+
+    if(!response.ok){
+      throw new Error("Ошибка отправки");
+    }
+
+    alert("Заказ отправлен!");
+  } catch(error) {
+    alert("Не удалось отправить заказ. Попробуйте позже.");
+  }
 }
 
 render();
